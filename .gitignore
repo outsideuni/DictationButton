@@ -1,0 +1,13 @@
+# Build output, also holds the speech model
+/dist/
+
+# Work in progress and older versions
+/android/
+/alt/
+
+# Personal settings
+/settings.txt
+
+# Signing keys do not belong in the repo
+*.keystore
+*.jks

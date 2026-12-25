@@ -1,0 +1,52 @@
+DICTATION BUTTON
+
+DICTATE
+
+1. Start DictationButton.exe. The round button floats above all windows.
+2. Click into a text field, then click the button. It turns red.
+3. Speak. The white square grows with your voice. The text appears right away
+   and improves while the sentence goes on.
+4. Click the button again. The last words follow.
+
+THE BUTTON
+
+- Drag it to move it. It remembers its place.
+- Right-click it for the menu with the speech recognitions and "Quit".
+
+FIRST START
+
+On the first click, the app asks whether it may download the speech model
+(about 670 MB). The model is saved in the folder "model" next to the app. From
+then on, dictation works without internet. If the download is interrupted, the
+next click continues where it stopped.
+
+SPEECH RECOGNITIONS
+
+- Parakeet: types live and runs on this computer. Your voice never leaves it.
+- Windows voice typing: types live, like the keys Windows + H.
+- OpenAI: types after the end, sends the audio to OpenAI and costs money. It
+  needs the environment variable OPENAI_API_KEY.
+
+PRIVACY
+
+- The app never reads your text fields or your screen. It only types.
+- While you dictate, it notices that you press a key or click, so it doesn't
+  delete anything of yours. It remembers whether the last key was a space, tab
+  or Enter, but not which other key it was.
+- Your audio stays in memory and is gone after the dictation.
+- With Windows voice typing and OpenAI, the privacy terms of Microsoft and
+  OpenAI apply.
+
+IF SOMETHING DOESN'T WORK
+
+- The app records the default microphone of Windows: Settings > System >
+  Sound > Input.
+- If no text arrives, the cursor wasn't in a text field. The app can't type
+  into windows that run as administrator.
+- If you type or click during a dictation, the text so far stays as it is. The
+  app then only improves new words. A space can be missing or appear twice.
+- If you switch windows during a dictation, the text waits until you are back.
+  If you end the dictation first, the rest is in the clipboard.
+- The app uses about 800 MB of memory so that dictation starts right away.
+- Only with OpenAI, the text goes through the clipboard for a moment. Its old
+  content comes back afterwards.
