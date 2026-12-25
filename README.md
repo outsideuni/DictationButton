@@ -1,12 +1,10 @@
-<img src="assets/icon.png" width="96" alt="Dictation Button icon: a white microphone in a dark circle with a grey ring">
+[![Introduction video with subtitles: the button turns red, and the spoken sentence appears word by word](docs/introduction.gif)](https://cdn.jsdelivr.net/gh/outsideuni/DictationButton.4.0/docs/introduction.mp4)
 
 # Dictation Button
 
 A floating button for Windows that types what you say into any text field, while you are still speaking.
 
-[![Introduction video with subtitles: the button turns red, and the spoken sentence appears word by word](docs/introduction.gif)](docs/introduction.mp4)
-
-**[▶ Watch with sound](docs/introduction.mp4)** · **[⬇ Download the latest version](https://github.com/outsideuni/DictationButton/releases/latest)** · Windows 10 and 11, 64-bit
+**[▶ Watch with sound](https://cdn.jsdelivr.net/gh/outsideuni/DictationButton@v2.4.0/docs/introduction.mp4)** · **[⬇ Download the latest version](https://github.com/outsideuni/DictationButton/releases/latest)** · Windows 10 and 11, 64-bit
 
 ## Features
 
