@@ -1,4 +1,4 @@
-[![Introduction video with subtitles: the button turns red, and the spoken sentence appears word by word](docs/introduction.gif)](https://cdn.jsdelivr.net/gh/outsideuni/DictationButton.4.0/docs/introduction.mp4)
+[![Introduction video with subtitles: the button turns red, and the spoken sentence appears word by word](docs/introduction.gif)](https://cdn.jsdelivr.net/gh/outsideuni/DictationButton@v2.4.0/docs/introduction.mp4)
 
 # Dictation Button
 
