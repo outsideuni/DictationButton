@@ -13,7 +13,9 @@ A floating button for Windows that types what you say into any text field, while
 - **Doesn't read along:** the app never reads what is in your text fields or on your screen. It only types.
 - **Free:** no account, no key, no subscription.
 - **25 European languages:** the model detects the language and adds punctuation and capital letters.
-- **Works everywhere:** the text goes where your cursor is. Your clipboard stays untouched.
+- **Stays on:** switch tabs and programs while you speak. The text goes into the text field you are in, and outside of text fields it waits.
+- **Numbers as digits:** "twenty-five" becomes 25, in English and German.
+- **Spoken punctuation:** say "question mark", "comma" or "colon", or "Fragezeichen", "Komma" or "Doppelpunkt" in German.
 
 Speech recognition uses [Parakeet v3](https://huggingface.co/nvidia/parakeet-tdt-0.6b-v3) by NVIDIA. In the right-click menu, you can choose Windows voice typing or OpenAI (with your own key) instead. Both send your voice to the cloud service, and OpenAI pastes the text through the clipboard.
 
@@ -40,7 +42,7 @@ More details are in [Manual.txt](Manual.txt).
 | What | What happens to it |
 | --- | --- |
 | Your voice | Stays in memory and is gone after the dictation. With Parakeet, it never leaves your computer. |
-| Your text fields and screen | Are never read. |
+| Your text fields and screen | Are never read. The app only asks Windows whether the cursor is in a text field, not what is in there. |
 | Keys and clicks | Only during a dictation, the app notices that you pressed something, so it doesn't delete your own text. It remembers whether the last key was a space, tab or Enter, and nothing else. |
 | Internet | Only for the one-time model download from huggingface.co, unless you choose a cloud service. |
 
@@ -64,7 +66,10 @@ The result is in `dist\`.
 | `src/Microphone.cs` | Recording in memory |
 | `src/Recognizer.cs` | Speech recognition with Parakeet |
 | `src/Transcript.cs` | Live dictation: recognizes the running audio several times per second and improves the text |
-| `src/Typist.cs` | Types into the target window and corrects its own words |
+| `src/Ear.cs` | Lets the recognition rest while nobody speaks |
+| `src/Numbers.cs`, `src/Punctuation.cs` | Digits and spoken punctuation in English and German |
+| `src/Typist.cs` | Types into the active window and corrects its own words |
+| `src/TextField.cs` | Finds out whether the cursor is in a text field |
 | `src/InputWatcher.cs` | Notices keys and clicks during a dictation |
 | `src/SpeechModel.cs` | Model download with resume and checksum |
 | `src/ClipboardPaste.cs`, `src/OpenAi.cs` | Alternative in the cloud |

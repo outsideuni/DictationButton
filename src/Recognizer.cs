@@ -74,6 +74,6 @@ internal sealed class Recognizer
             words[words.Count - 1] = word;
         }
         words.RemoveAll(word => word.Core == "");
-        return words;
+        return Punctuation.Convert(Numbers.Convert(words));
     }
 }

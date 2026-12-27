@@ -37,6 +37,7 @@ internal sealed class InputWatcher : IDisposable
     private readonly IntPtr keyboard;
     private readonly IntPtr mouse;
     private bool disturbed;
+    private DateTime lastInput;
 
     /// <summary>The last input was a space, a tab or a new line. After that, no gap is needed.</summary>
     internal bool LeftGap { get; private set; }
@@ -49,6 +50,12 @@ internal sealed class InputWatcher : IDisposable
         keyboard = SetWindowsHookEx(KeyboardHook, onKey, module, 0);
         mouse = SetWindowsHookEx(MouseHook, onMouse, module, 0);
     }
+
+    /// <summary>Something was pressed that <see cref="Poll"/> hasn't reported yet.</summary>
+    internal bool HasNews { get { return disturbed; } }
+
+    /// <summary>A click needs a moment until the other program has moved the cursor.</summary>
+    internal bool IsCalm { get { return DateTime.UtcNow - lastInput > TimeSpan.FromMilliseconds(150); } }
 
     /// <summary>Returns whether anything was pressed since the last call.</summary>
     internal bool Poll()
@@ -73,6 +80,7 @@ internal sealed class InputWatcher : IDisposable
             // Alt + Tab switches windows and types nothing.
             LeftGap = message == (IntPtr)KeyDown && (key == 0x20 || key == 0x09 || key == 0x0D);
             disturbed = true;
+            lastInput = DateTime.UtcNow;
         }
         return CallNextHookEx(IntPtr.Zero, code, message, data);
     }
@@ -89,6 +97,7 @@ internal sealed class InputWatcher : IDisposable
             {
                 LeftGap = false;
                 disturbed = true;
+                lastInput = DateTime.UtcNow;
             }
         }
         return CallNextHookEx(IntPtr.Zero, code, message, data);

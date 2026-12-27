@@ -8,6 +8,20 @@ DICTATE
    and improves while the sentence goes on.
 4. Click the button again. The last words follow.
 
+The button stays on until you click it again, also when you switch to another
+tab or program. The text always goes into the text field you are in. Outside of
+text fields, the words wait until you click into one. After an hour without a
+word, the button turns itself off.
+
+NUMBERS AND PUNCTUATION
+
+- Numbers appear as digits: "twenty-five" becomes 25, "three point five"
+  becomes 3.5. This works in English and German.
+- Say a mark to set it: comma, full stop, question mark, exclamation mark, colon
+  or semicolon. In German: Komma, Punkt, Fragezeichen, Ausrufezeichen,
+  Doppelpunkt or Semikolon. With an article, it stays a word: "a question mark".
+- Both work with Parakeet and OpenAI, not with Windows voice typing.
+
 THE BUTTON
 
 - Drag it to move it. It remembers its place.
@@ -29,7 +43,8 @@ SPEECH RECOGNITIONS
 
 PRIVACY
 
-- The app never reads your text fields or your screen. It only types.
+- The app never reads your text fields or your screen. It only asks Windows
+  whether the cursor is in a text field, not what is in there.
 - While you dictate, it notices that you press a key or click, so it doesn't
   delete anything of yours. It remembers whether the last key was a space, tab
   or Enter, but not which other key it was.
@@ -45,8 +60,10 @@ IF SOMETHING DOESN'T WORK
   into windows that run as administrator.
 - If you type or click during a dictation, the text so far stays as it is. The
   app then only improves new words. A space can be missing or appear twice.
-- If you switch windows during a dictation, the text waits until you are back.
-  If you end the dictation first, the rest is in the clipboard.
+- If you end the dictation outside of a text field, the waiting words are in the
+  clipboard.
+- Some programs don't tell Windows about their text fields. Turn the button off
+  and on again while you are in that window, then it types there.
 - The app uses about 800 MB of memory so that dictation starts right away.
 - Only with OpenAI, the text goes through the clipboard for a moment. Its old
   content comes back afterwards.

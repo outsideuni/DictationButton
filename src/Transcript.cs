@@ -12,6 +12,8 @@ internal struct Word
     internal float Start;
     internal float End;
 
+    /// <summary>Spoken punctuation. It follows the word before it without a gap.</summary>
+    internal bool IsMark { get { return Text != "" && Core == ""; } }
     internal string Core { get { return Text.TrimEnd(Marks); } }
     internal string Punctuation { get { return Text.Substring(Core.Length); } }
     internal bool EndsSentence { get { return Punctuation.IndexOfAny(new[] { '.', '!', '?' }) >= 0; } }
@@ -116,29 +118,45 @@ internal sealed class Transcript
     {
         var text = new StringBuilder(fixedText);
         string punctuation = lastFixed.HasValue ? lastFixed.Value.Punctuation : "";
+        bool spoken = lastFixed.HasValue && lastFixed.Value.IsMark;
         for (int i = 0; i < words.Count; i++)
         {
             Word word = words[i];
-            if (i == 0 && joint != null) text.Append(joint);
-            else if (text.Length > 0) text.Append(punctuation).Append(' ');
+            bool joined = i == 0 && joint != null;
+            if (word.IsMark)
+            {
+                // A spoken mark replaces the one that the recognition assumed, unless that can't change anymore.
+                if (joined) punctuation = EndsWithMark(text) ? "" : word.Text;
+                else punctuation = spoken ? punctuation + word.Text : word.Text;
+                spoken = true;
+                continue;
+            }
+            if (joined) text.Append(joint);
+            else if (text.Length > 0 || spoken) text.Append(punctuation).Append(' ');
             text.Append(word.Core);
             punctuation = word.Punctuation;
+            spoken = false;
         }
         punctuationShown = false;
         if (end && words.Count == 0 && ending != null)
         {
             text.Append(ending);
         }
-        else if (end && text.Length > 0)
+        else if (end && (text.Length > 0 || spoken))
         {
             text.Append(punctuation).Append(' ');
         }
-        else if (punctuation != "" && text.Length > 0 && (words.Count > 0 || joint == null) && IsPause(words))
+        else if (punctuation != "" && (words.Count > 0 || joint == null) && (spoken || text.Length > 0 && IsPause(words)))
         {
             text.Append(punctuation);
             punctuationShown = true;
         }
         return text.ToString();
+    }
+
+    private static bool EndsWithMark(StringBuilder text)
+    {
+        return text.Length > 0 && ".,!?;:".IndexOf(text[text.Length - 1]) >= 0;
     }
 
     private bool IsPause(List<Word> words)
@@ -196,7 +214,7 @@ internal sealed class Transcript
         {
             if (shown[i].End > length - 1) break;
             Word? ahead = i > 0 ? shown[i - 1] : lastFixed;
-            if (!ahead.HasValue) continue;
+            if (!ahead.HasValue || shown[i].IsMark) continue;
             float pause = shown[i].Start - ahead.Value.End;
             if (ahead.Value.EndsSentence)
             {

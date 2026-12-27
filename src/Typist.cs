@@ -1,9 +1,11 @@
 using System;
+using System.Collections.Generic;
 using System.Linq;
 
 /// <summary>Keeps the text field in step with the dictation and corrects words it has already typed.</summary>
 internal sealed class Typist
 {
+    private readonly HashSet<IntPtr> known = new HashSet<IntPtr>();
     private IntPtr target;
     private string wanted = "";
     private string typed = "";
@@ -18,22 +20,30 @@ internal sealed class Typist
     /// <summary>Since the last hold, words were added that could still change.</summary>
     internal bool CanChange { get { return typed.Length > fixedLength; } }
 
-    /// <summary>After a switch to another window, the text waits so it doesn't end up in the wrong field.</summary>
-    internal void Write(string text)
+    /// <summary>The text field doesn't show the latest text yet.</summary>
+    internal bool IsBehind { get { return wanted != typed; } }
+
+    /// <summary>Remembers the text without typing it. It waits for the next text field.</summary>
+    internal void Expect(string text)
     {
         wanted = text;
-        if (wanted == typed) return;
-        IntPtr active = Native.GetForegroundWindow();
-        if (target == IntPtr.Zero) target = active;
-        if (active != target || active == IntPtr.Zero || Native.IsCommandKeyDown()) return;
-        int common = CommonLength();
-        if (Native.Type(typed.Length - common, wanted.Substring(common))) typed = wanted;
     }
 
-    /// <summary>Tries again to type waiting text.</summary>
-    internal void Retry()
+    /// <summary>Types what is missing. After a switch to another window, call <see cref="Hold"/> first.</summary>
+    /// <param name="window">The window with the text field. If another one is active by now, the text waits.</param>
+    internal void Write(IntPtr window)
     {
-        Write(wanted);
+        if (!IsBehind || Native.GetForegroundWindow() != window || Native.IsCommandKeyDown()) return;
+        int common = CommonLength();
+        int delete = typed.Length - common;
+        if (window != target && delete > 0) return;
+        string text = wanted.Substring(common);
+        // The gap before the next word belongs to the text in the window before.
+        if (!known.Contains(window)) text = text.TrimStart(' ');
+        if (!Native.Type(delete, text)) return;
+        typed = wanted;
+        target = window;
+        known.Add(window);
     }
 
     /// <summary>The cursor may be somewhere else now. From here on, the app deletes nothing before this point.</summary>
