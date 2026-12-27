@@ -45,20 +45,6 @@ internal static class ClipboardPaste
         return true;
     }
 
-    /// <summary>Puts text into the clipboard so it can be pasted by hand.</summary>
-    internal static bool Put(string text)
-    {
-        try
-        {
-            Clipboard.SetDataObject(WithoutHistory(text), true, 10, 50);
-            return true;
-        }
-        catch (ExternalException)
-        {
-            return false;
-        }
-    }
-
     /// <summary>Dictations shouldn't end up in the clipboard history of Windows.</summary>
     private static DataObject WithoutHistory(string text)
     {

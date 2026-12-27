@@ -3,14 +3,31 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Text;
 
+/// <summary>How a spoken sign connects to the words around it.</summary>
+internal enum Sign
+{
+    None,
+    /// <summary>A quotation mark that opens or closes, depending on the one before.</summary>
+    Quote,
+    Open,
+    Close,
+    /// <summary>Connects two words without spaces, like a hyphen.</summary>
+    Joint,
+    Dash,
+    /// <summary>The name of a quotation mark after a word like "in". It counts only if a quotation mark is open.</summary>
+    Perhaps
+}
+
 /// <summary>A recognized word with its place in the audio, in seconds.</summary>
 internal struct Word
 {
-    private static readonly char[] Marks = { '.', ',', '!', '?', ';', ':' };
+    private static readonly char[] Marks = { '.', ',', '!', '?', ';', ':', '…' };
 
     internal string Text;
     internal float Start;
     internal float End;
+    /// <summary>The word is a spoken quotation mark, bracket or similar.</summary>
+    internal Sign Sign;
 
     /// <summary>Spoken punctuation. It follows the word before it without a gap.</summary>
     internal bool IsMark { get { return Text != "" && Core == ""; } }
@@ -48,11 +65,25 @@ internal sealed class Transcript
     private string joint;
     /// <summary>What follows at the very end if no other word is added.</summary>
     private string ending;
+    /// <summary>A quotation mark is open at the end of the fixed text.</summary>
+    private bool fixedQuote;
+    /// <summary>The same for the text of the last <see cref="Compose"/>.</summary>
+    private bool lastQuote;
     private string lastText = "";
     private bool punctuationShown;
     private List<Word> shown = new List<Word>();
     private List<Word> previous = new List<Word>();
     private int postponed;
+    private readonly List<Heard> heard = new List<Heard>();
+
+    /// <summary>A spoken mark and in how many passes it was recognized.</summary>
+    private sealed class Heard
+    {
+        internal Word Mark;
+        internal int Passes;
+        /// <summary>In how many passes in a row another word was in its place.</summary>
+        internal int Replaced;
+    }
 
     /// <summary>Takes new audio and returns everything that should be recognized now.</summary>
     internal float[] Add(float[] samples)
@@ -67,9 +98,11 @@ internal sealed class Transcript
     internal string Update(List<Word> words, bool end)
     {
         if (!end && fixedText == "" && shown.Count == 0 && audio.Count < FirstWordAfter * Microphone.Rate) return "";
+        words = Remember(words);
         int known = CountFixed(words);
         // The times shift a little with every pass. The connection moves along.
-        if (known > 0) lastFixed = words[known - 1];
+        // If a mark has become a word or the other way round, the fixed text still shows what it was.
+        if (known > 0 && IsSign(words[known - 1]) == IsSign(lastFixed.Value)) lastFixed = words[known - 1];
         List<Word> rest = words.GetRange(known, words.Count - known);
         List<Word> before = previous;
         previous = rest;
@@ -86,10 +119,55 @@ internal sealed class Transcript
         return lastText;
     }
 
+    /// <summary>
+    /// With more context, the recognition sometimes takes "Ausrufezeichen" for the end of the sentence and drops it.
+    /// A mark that was there in two passes stays if no other word took its place.
+    /// </summary>
+    private List<Word> Remember(List<Word> words)
+    {
+        var result = new List<Word>(words);
+        foreach (Heard old in heard.ToArray())
+        {
+            if (words.Any(word => IsSign(word) && Math.Abs(word.Start - old.Mark.Start) < 0.4f)) continue;
+            float start = old.Mark.Start;
+            float end = old.Mark.End;
+            float covered = words.Sum(word => Math.Max(0, Math.Min(word.End, end) - Math.Max(word.Start, start)));
+            if (covered > (end - start) / 2)
+            {
+                if (++old.Replaced > 4) heard.Remove(old);
+                continue;
+            }
+            if (old.Passes < 2) continue;
+            // A leftover of the name, like "auf" from "Anführungszeichen auf".
+            result.RemoveAll(word => !IsSign(word) && (word.Start + word.End) / 2 > start && (word.Start + word.End) / 2 < end);
+            result.Insert(result.TakeWhile(word => word.Start < start).Count(), old.Mark);
+        }
+        foreach (Word word in words.Where(IsSign))
+        {
+            Heard old = heard.FirstOrDefault(mark => Math.Abs(mark.Mark.Start - word.Start) < 0.5f && mark.Mark.Core == word.Core
+                && (word.Core != "" || mark.Mark.Text == word.Text));
+            if (old == null)
+            {
+                heard.RemoveAll(mark => Math.Abs(mark.Mark.Start - word.Start) < 0.25f);
+                heard.Add(old = new Heard());
+            }
+            old.Mark = word;
+            old.Passes++;
+            old.Replaced = 0;
+        }
+        return result;
+    }
+
+    private static bool IsSign(Word word)
+    {
+        return word.IsMark || word.Sign != Sign.None && word.Sign != Sign.Perhaps;
+    }
+
     /// <summary>Fixes everything shown so far and returns it. After that, words are only added.</summary>
     internal string Hold()
     {
         fixedText = lastText;
+        fixedQuote = lastQuote;
         if (shown.Count > 0)
         {
             lastFixed = shown[shown.Count - 1];
@@ -107,36 +185,73 @@ internal sealed class Transcript
     /// for example at the start of the next message.
     /// </summary>
     /// <param name="gap">What is missing before the next word: a space or nothing.</param>
-    internal void HandOver(string gap)
+    /// <param name="elsewhere">The dictation goes on in another text. Open quotation marks stay behind.</param>
+    internal void HandOver(string gap, bool elsewhere)
     {
+        if (elsewhere) fixedQuote = lastQuote = false;
         joint = gap;
         ending = "";
+    }
+
+    /// <summary>Writes finished words as text.</summary>
+    internal static string Join(List<Word> words)
+    {
+        return new Transcript().Compose(words, true).TrimEnd(' ');
     }
 
     /// <summary>The punctuation after the last word appears when the next word follows or there is a pause.</summary>
     private string Compose(List<Word> words, bool end)
     {
         var text = new StringBuilder(fixedText);
-        string punctuation = lastFixed.HasValue ? lastFixed.Value.Punctuation : "";
-        bool spoken = lastFixed.HasValue && lastFixed.Value.IsMark;
+        Word last = lastFixed.GetValueOrDefault();
+        bool quote = fixedQuote;
+        string punctuation = lastFixed.HasValue ? last.Punctuation : "";
+        bool spoken = lastFixed.HasValue && last.IsMark;
+        bool sentence = spoken && last.EndsSentence;
+        string space = last.Sign == Sign.Open || last.Sign == Sign.Joint || last.Sign == Sign.Quote && quote ? "" : " ";
         for (int i = 0; i < words.Count; i++)
         {
             Word word = words[i];
             bool joined = i == 0 && joint != null;
+            if (word.Sign == Sign.Perhaps && quote) word = new Word { Text = "\"" + (word.EndsSentence ? word.Punctuation : ""), Sign = Sign.Close };
             if (word.IsMark)
             {
                 // A spoken mark replaces the one that the recognition assumed, unless that can't change anymore.
                 if (joined) punctuation = EndsWithMark(text) ? "" : word.Text;
                 else punctuation = spoken ? punctuation + word.Text : word.Text;
                 spoken = true;
+                sentence = word.EndsSentence;
+                space = " ";
+                continue;
+            }
+            if (word.Sign != Sign.None && word.Sign != Sign.Perhaps)
+            {
+                bool closes = word.Sign == Sign.Close || word.Sign == Sign.Quote && quote;
+                bool opens = !closes && (word.Sign == Sign.Open || word.Sign == Sign.Quote);
+                // The recognition assumes commas around the name of the sign. Only spoken ones count here.
+                bool counts = spoken || punctuation.IndexOfAny(opens ? new[] { '.', '!', '?', ':' } : new[] { '!', '?' }) >= 0;
+                if (joined) text.Append(opens || word.Sign == Sign.Dash ? joint : "");
+                else if (text.Length > 0 || spoken)
+                    text.Append(counts && word.Sign != Sign.Joint ? punctuation : "").Append(opens || word.Sign == Sign.Dash ? space : "");
+                bool finished = EndsWithMark(text);
+                text.Append(word.Core);
+                if (word.Core == "\"") quote = opens;
+                // He said: "Yes."
+                sentence = opens && counts && (sentence || word.Core == "\"" && punctuation.EndsWith(":"));
+                punctuation = closes && !finished ? word.Punctuation : "";
+                spoken = false;
+                space = opens || word.Sign == Sign.Joint ? "" : " ";
                 continue;
             }
             if (joined) text.Append(joint);
-            else if (text.Length > 0 || spoken) text.Append(punctuation).Append(' ');
-            text.Append(word.Core);
+            else if (text.Length > 0 || spoken) text.Append(punctuation).Append(space);
+            string core = word.Core;
+            text.Append(sentence && core != "" ? char.ToUpper(core[0]) + core.Substring(1) : core);
             punctuation = word.Punctuation;
-            spoken = false;
+            spoken = sentence = false;
+            space = " ";
         }
+        lastQuote = quote;
         punctuationShown = false;
         if (end && words.Count == 0 && ending != null)
         {
@@ -144,7 +259,7 @@ internal sealed class Transcript
         }
         else if (end && (text.Length > 0 || spoken))
         {
-            text.Append(punctuation).Append(' ');
+            text.Append(punctuation).Append(space);
         }
         else if (punctuation != "" && (words.Count > 0 || joint == null) && (spoken || text.Length > 0 && IsPause(words)))
         {
@@ -156,7 +271,7 @@ internal sealed class Transcript
 
     private static bool EndsWithMark(StringBuilder text)
     {
-        return text.Length > 0 && ".,!?;:".IndexOf(text[text.Length - 1]) >= 0;
+        return text.Length > 0 && ".,!?;:…".IndexOf(text[text.Length - 1]) >= 0;
     }
 
     private bool IsPause(List<Word> words)
@@ -214,7 +329,7 @@ internal sealed class Transcript
         {
             if (shown[i].End > length - 1) break;
             Word? ahead = i > 0 ? shown[i - 1] : lastFixed;
-            if (!ahead.HasValue || shown[i].IsMark) continue;
+            if (!ahead.HasValue || shown[i].IsMark || shown[i].Sign != Sign.None || Punctuation.MayBecomeMark(shown[i])) continue;
             float pause = shown[i].Start - ahead.Value.End;
             if (ahead.Value.EndsSentence)
             {
@@ -234,13 +349,18 @@ internal sealed class Transcript
         int samples = Samples(Math.Max((endBefore + anchor.Start) / 2, anchor.Start - 0.3f));
         float offset = samples / (float)Microphone.Rate;
         bool wasShown = punctuationShown;
+        bool wasQuote = lastQuote;
         fixedText = TextUpTo(cut);
+        fixedQuote = lastQuote;
         punctuationShown = wasShown;
+        lastQuote = wasQuote;
         joint = ending = null;
         lastFixed = Shifted(anchor, offset);
         shown = shown.Skip(cut + 1).Select(word => Shifted(word, offset)).ToList();
         previous = shown;
         audio.RemoveRange(0, samples);
+        foreach (Heard mark in heard) mark.Mark = Shifted(mark.Mark, offset);
+        heard.RemoveAll(mark => mark.Mark.End <= 0);
     }
 
     /// <summary>The text up to and including this word, without its punctuation.</summary>
@@ -254,7 +374,7 @@ internal sealed class Transcript
 
     private static Word Shifted(Word word, float offset)
     {
-        return new Word { Text = word.Text, Start = word.Start - offset, End = word.End - offset };
+        return new Word { Text = word.Text, Sign = word.Sign, Start = word.Start - offset, End = word.End - offset };
     }
 
     private int Samples(float seconds)

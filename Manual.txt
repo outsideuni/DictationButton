@@ -9,17 +9,27 @@ DICTATE
 4. Click the button again. The last words follow.
 
 The button stays on until you click it again, also when you switch to another
-tab or program. The text always goes into the text field you are in. Outside of
-text fields, the words wait until you click into one. After an hour without a
-word, the button turns itself off.
+tab or program. The text always goes into the text field you are in. What you
+say outside of text fields is not written or saved. As soon as you click into a
+text field, the dictation goes on there. After an hour without a word, the
+button turns itself off.
 
 NUMBERS AND PUNCTUATION
 
 - Numbers appear as digits: "twenty-five" becomes 25, "three point five"
   becomes 3.5. This works in English and German.
-- Say a mark to set it: comma, full stop, question mark, exclamation mark, colon
-  or semicolon. In German: Komma, Punkt, Fragezeichen, Ausrufezeichen,
-  Doppelpunkt or Semikolon. With an article, it stays a word: "a question mark".
+- Say a mark to set it. Similar or split names count too:
+    .  full stop (Punkt)               ,  comma (Komma)
+    ?  question mark (Fragezeichen)    !  exclamation mark (Ausrufezeichen)
+    :  colon (Doppelpunkt)             ;  semicolon (Semikolon, Strichpunkt)
+    "  quotation mark (Anführungszeichen, Anführungsstriche)
+    ( )  open / close parenthesis (Klammer auf / Klammer zu)
+    -  hyphen (Bindestrich)            –  em dash (Gedankenstrich)
+    /  slash (Schrägstrich)            '  apostrophe (Apostroph)
+    …  ellipsis (Auslassungspunkte)
+- Quotation marks open and close in turn. To be sure, say "open quote" and
+  "close quote", or "Anführungszeichen auf" and "Anführungszeichen zu".
+- With an article, the name stays a word: "a question mark", "ein Komma".
 - Both work with Parakeet and OpenAI, not with Windows voice typing.
 
 THE BUTTON
@@ -60,8 +70,6 @@ IF SOMETHING DOESN'T WORK
   into windows that run as administrator.
 - If you type or click during a dictation, the text so far stays as it is. The
   app then only improves new words. A space can be missing or appear twice.
-- If you end the dictation outside of a text field, the waiting words are in the
-  clipboard.
 - Some programs don't tell Windows about their text fields. Turn the button off
   and on again while you are in that window, then it types there.
 - The app uses about 800 MB of memory so that dictation starts right away.

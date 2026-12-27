@@ -56,6 +56,13 @@ internal sealed class Typist
         fixedLength = typed.Length;
     }
 
+    /// <summary>Forgets the words that found no text field. The dictation continues after them.</summary>
+    internal void Drop(string text)
+    {
+        wanted = typed = text;
+        fixedLength = typed.Length;
+    }
+
     private int CommonLength()
     {
         int common = 0;

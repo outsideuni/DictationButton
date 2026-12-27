@@ -10,8 +10,8 @@ internal sealed class DictationButton : Form
     private const int MinSamples = Microphone.Rate * 4 / 10;
     /// <summary>The button stays on until you click it. Only if it was forgotten, it turns itself off after this time without a word.</summary>
     private static readonly TimeSpan MaxSilence = TimeSpan.FromMinutes(60);
-    /// <summary>After this many passes without a text field, the button says that the words are waiting.</summary>
-    private const int PatientPasses = 10;
+    /// <summary>A window may need this long until its text field is ready. After that, words without a text field are dropped.</summary>
+    private static readonly TimeSpan FieldPatience = TimeSpan.FromSeconds(3);
     /// <summary>Shortest time between two passes of the live recognition in milliseconds.</summary>
     private const int LiveInterval = 200;
     private const string NothingHeard = "I didn't catch anything. Is the right microphone selected?";
@@ -220,7 +220,9 @@ internal sealed class DictationButton : Form
         var ear = new Ear();
         string failure = null;
         string text = "";
-        int waiting = 0;
+        // Since when there is no text field, or null.
+        DateTime? missing = null;
+        bool hinted = false;
         try
         {
             bool end;
@@ -236,11 +238,12 @@ internal sealed class DictationButton : Form
                 IntPtr window = Native.GetForegroundWindow();
                 bool switched = window != place && window != IntPtr.Zero;
                 if (switched) place = window;
-                if ((watcher.Poll() || switched) && typist.HasStarted)
+                bool moved = watcher.Poll() || switched;
+                if (moved && !missing.HasValue && typist.HasStarted)
                 {
                     // The app doesn't read the text field. The last key tells whether a space is missing.
                     if (typist.CanChange || switched) typist.Hold(transcript.Hold());
-                    transcript.HandOver(watcher.LeftGap ? "" : " ");
+                    transcript.HandOver(watcher.LeftGap ? "" : " ", switched);
                 }
                 if (!rest)
                 {
@@ -249,18 +252,40 @@ internal sealed class DictationButton : Form
                     if (text != before) lastWord = DateTime.UtcNow;
                     typist.Expect(text);
                 }
-                if (typist.IsBehind) await TypeInto(field, window, typist, watcher);
-                waiting = typist.Pending == "" ? 0 : waiting + 1;
-                if (waiting == PatientPasses && !end) ShowHint("Click into a text field. Your words are waiting.");
+                if (moved && missing.HasValue)
+                {
+                    // There was no text field. The dictation starts anew with this click, without the words before it.
+                    typist.Drop(transcript.Hold());
+                    transcript.HandOver(watcher.LeftGap ? "" : " ", true);
+                    missing = DateTime.UtcNow;
+                }
+                // Right after a click, the answer could still be about the place before.
+                if (!typist.IsBehind || !watcher.IsCalm) continue;
+                if (await TypeInto(field, window, typist, watcher))
+                {
+                    missing = null;
+                    hinted = false;
+                    continue;
+                }
+                if (!missing.HasValue) missing = DateTime.UtcNow;
+                if (end || DateTime.UtcNow - missing.Value < FieldPatience) continue;
+                typist.Drop(transcript.Hold());
+                transcript.HandOver(watcher.LeftGap ? "" : " ", true);
+                if (!hinted) ShowHint("Click into a text field to dictate.");
+                hinted = true;
             }
             while (!end);
             for (int i = 0; i < 10 && typist.IsBehind; i++)
             {
                 await Task.Delay(100);
                 IntPtr window = Native.GetForegroundWindow();
-                if (watcher.Poll() || window != place) typist.Hold(transcript.Hold());
+                if (watcher.Poll() || window != place)
+                {
+                    if (missing.HasValue) typist.Drop(transcript.Hold());
+                    else typist.Hold(transcript.Hold());
+                }
                 place = window;
-                await TypeInto(field, window, typist, watcher);
+                if (watcher.IsCalm) await TypeInto(field, window, typist, watcher);
             }
         }
         catch (Exception error)
@@ -275,19 +300,19 @@ internal sealed class DictationButton : Form
             microphone = null;
         }
         SetState(ButtonState.Ready);
-        if (typist.Pending != "") Warn(ClipboardPaste.Put(typist.Pending)
-            ? "There was no text field. The rest is in the clipboard: Ctrl + V."
-            : "There was no text field. The rest is lost because another program blocks the clipboard.");
-        else if (failure != null) Warn(failure);
+        if (failure != null) Warn(failure);
+        else if (typist.Pending != "") Warn("There was no text field for the last words.");
         else if (!typist.HasStarted) Warn(NothingHeard);
     }
 
-    /// <summary>Types the waiting words if the cursor is in a text field and nobody clicks or types right now.</summary>
-    private static async Task TypeInto(TextField field, IntPtr window, Typist typist, InputWatcher watcher)
+    /// <summary>Types the waiting words if the cursor is in a text field.</summary>
+    /// <returns>false if there is no text field.</returns>
+    private static async Task<bool> TypeInto(TextField field, IntPtr window, Typist typist, InputWatcher watcher)
     {
-        if (!watcher.IsCalm || !await field.IsActive(window)) return;
+        if (!await field.IsActive(window)) return false;
         // While Windows answered, the cursor may have moved.
         if (!watcher.HasNews) typist.Write(window);
+        return true;
     }
 
     /// <summary>Sends the whole dictation to OpenAI after the end.</summary>

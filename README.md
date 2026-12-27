@@ -13,9 +13,9 @@ A floating button for Windows that types what you say into any text field, while
 - **Doesn't read along:** the app never reads what is in your text fields or on your screen. It only types.
 - **Free:** no account, no key, no subscription.
 - **25 European languages:** the model detects the language and adds punctuation and capital letters.
-- **Stays on:** switch tabs and programs while you speak. The text goes into the text field you are in, and outside of text fields it waits.
+- **Stays on:** switch tabs and programs while you speak. The text goes into the text field you are in. Outside of text fields, nothing is written or saved, and a click into the next one continues the dictation.
 - **Numbers as digits:** "twenty-five" becomes 25, in English and German.
-- **Spoken punctuation:** say "question mark", "comma" or "colon", or "Fragezeichen", "Komma" or "Doppelpunkt" in German.
+- **Spoken punctuation:** say "question mark", "exclamation mark", "colon" or "open quote", or "Fragezeichen", "Ausrufezeichen", "Doppelpunkt" or "Anführungszeichen" in German. Brackets and dashes work too.
 
 Speech recognition uses [Parakeet v3](https://huggingface.co/nvidia/parakeet-tdt-0.6b-v3) by NVIDIA. In the right-click menu, you can choose Windows voice typing or OpenAI (with your own key) instead. Both send your voice to the cloud service, and OpenAI pastes the text through the clipboard.
 
