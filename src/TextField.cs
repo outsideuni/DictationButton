@@ -78,11 +78,10 @@ internal sealed class TextField
             if (answer == Answer.Yes || answer == Answer.No && element.Current.ControlType != ControlType.Document) return answer;
             return Judge(element.FindFirst(TreeScope.Descendants, new PropertyCondition(AutomationElement.HasKeyboardFocusProperty, true)));
         }
-        catch (Exception error)
+        catch (Exception)
         {
-            // The control is gone, or its program doesn't answer.
-            if (!(error is ElementNotAvailableException || error is InvalidOperationException || error is ArgumentException
-                || error is COMException || error is TimeoutException || error is UnauthorizedAccessException)) throw;
+            // The control is gone, or its program doesn't answer. Other programs cause all kinds of errors here.
+            // None of them may end the dictation.
             return Answer.Unknown;
         }
     }

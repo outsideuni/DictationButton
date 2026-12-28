@@ -50,6 +50,8 @@ internal sealed class Transcript
 {
     private const float CutSentenceAfter = 6;
     private const float CutAnywhereAfter = 12;
+    /// <summary>Longer audio would take so much time and memory that the dictation can't keep up.</summary>
+    private const float LongestAudio = 20;
     private const float Silence = 2;
     /// <summary>From even shorter audio, the recognition only guesses sounds like "Uh".</summary>
     private const float FirstWordAfter = 0.6f;
@@ -83,6 +85,16 @@ internal sealed class Transcript
         internal int Passes;
         /// <summary>In how many passes in a row another word was in its place.</summary>
         internal int Replaced;
+    }
+
+    /// <summary>Forgets everything but the last moments of the audio and starts a new text with them.</summary>
+    internal Transcript Restart(string gap, float seconds)
+    {
+        var next = new Transcript();
+        int count = Samples(seconds);
+        next.audio.AddRange(audio.GetRange(audio.Count - count, count));
+        next.HandOver(gap, true);
+        return next;
     }
 
     /// <summary>Takes new audio and returns everything that should be recognized now.</summary>
@@ -342,12 +354,18 @@ internal sealed class Transcript
                 cut = i;
             }
         }
-        if (cut < 0) return;
+        if (cut < 0)
+        {
+            // The words have changed with every pass for so long that they have to stay as they are.
+            if (length > LongestAudio) Hold();
+            // If you type or click while speaking, all words are fixed already. Their audio isn't needed anymore.
+            if (lastFixed.HasValue && lastFixed.Value.Start > 1) DropAudio(Samples(lastFixed.Value.Start - 0.3f));
+            return;
+        }
 
         Word anchor = shown[cut];
         float endBefore = cut > 0 ? shown[cut - 1].End : lastFixed.Value.End;
         int samples = Samples(Math.Max((endBefore + anchor.Start) / 2, anchor.Start - 0.3f));
-        float offset = samples / (float)Microphone.Rate;
         bool wasShown = punctuationShown;
         bool wasQuote = lastQuote;
         fixedText = TextUpTo(cut);
@@ -355,10 +373,19 @@ internal sealed class Transcript
         punctuationShown = wasShown;
         lastQuote = wasQuote;
         joint = ending = null;
-        lastFixed = Shifted(anchor, offset);
-        shown = shown.Skip(cut + 1).Select(word => Shifted(word, offset)).ToList();
-        previous = shown;
+        lastFixed = anchor;
+        shown = shown.Skip(cut + 1).ToList();
+        DropAudio(samples);
+    }
+
+    /// <summary>Removes audio from the start. All times move along.</summary>
+    private void DropAudio(int samples)
+    {
+        float offset = samples / (float)Microphone.Rate;
         audio.RemoveRange(0, samples);
+        lastFixed = Shifted(lastFixed.Value, offset);
+        shown = shown.Select(word => Shifted(word, offset)).ToList();
+        previous = shown;
         foreach (Heard mark in heard) mark.Mark = Shifted(mark.Mark, offset);
         heard.RemoveAll(mark => mark.Mark.End <= 0);
     }

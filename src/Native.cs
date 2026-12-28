@@ -39,6 +39,13 @@ internal static class Native
         [FieldOffset(8)] public KeyboardInput Keyboard;
     }
 
+    [StructLayout(LayoutKind.Sequential)]
+    private struct LastInput
+    {
+        public int Size;
+        public int Time;
+    }
+
     private delegate bool WindowCheck(IntPtr window, IntPtr extra);
 
     [DllImport("user32.dll")]
@@ -51,6 +58,8 @@ internal static class Native
     private static extern uint SendInput(uint count, Input[] inputs, int size);
     [DllImport("user32.dll")]
     private static extern short GetAsyncKeyState(int key);
+    [DllImport("user32.dll")]
+    private static extern bool GetLastInputInfo(ref LastInput info);
     [DllImport("user32.dll")]
     private static extern bool EnumWindows(WindowCheck check, IntPtr extra);
     [DllImport("user32.dll", CharSet = CharSet.Unicode)]
@@ -76,6 +85,13 @@ internal static class Native
 
     /// <summary>Marks every input of the app, so the input watcher can tell it from real keys.</summary>
     internal static readonly IntPtr Signature = new IntPtr(0x4B4E4F50);
+
+    /// <summary>How long nobody has used the mouse or the keyboard.</summary>
+    internal static TimeSpan IdleTime()
+    {
+        var info = new LastInput { Size = Marshal.SizeOf(typeof(LastInput)) };
+        return GetLastInputInfo(ref info) ? TimeSpan.FromMilliseconds(unchecked((uint)(Environment.TickCount - info.Time))) : TimeSpan.Zero;
+    }
 
     /// <summary>Ctrl, Alt or Windows is down. Typed text would then trigger commands.</summary>
     internal static bool IsCommandKeyDown()

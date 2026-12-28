@@ -2,13 +2,13 @@
 
 # Dictation Button
 
-A floating button for Windows that types what you say into any text field, while you are still speaking.
+A floating button that types what you say into any text field in near real time: most words appear within 0.6 seconds, while you are still speaking.
 
-**[▶ Watch with sound](https://cdn.jsdelivr.net/gh/outsideuni/DictationButton@3f2bf9fa86f6bf0c72fe28ecc6d0497e8782ecb9/docs/introduction.mp4)** · **[⬇ Download the latest version](https://github.com/outsideuni/DictationButton/releases/latest)** · Windows 10 and 11, 64-bit
+**[▶ Watch with sound](https://cdn.jsdelivr.net/gh/outsideuni/DictationButton@3f2bf9fa86f6bf0c72fe28ecc6d0497e8782ecb9/docs/introduction.mp4)** · **[⬇ Download the latest version](https://github.com/outsideuni/DictationButton/releases/latest)** · Windows 10 and 11, 64-bit · [Android 10 or later](#android)
 
 ## Features
 
-- **Live:** words appear right away and correct themselves as the sentence goes on.
+- **Near real time:** most words appear within 0.6 seconds after you say them, often in about 0.3 seconds, and correct themselves as the sentence goes on.[^speed]
 - **Private:** speech recognition runs on your computer. Your voice is neither sent nor saved.
 - **Doesn't read along:** the app never reads what is in your text fields or on your screen. It only types.
 - **Free:** no account, no key, no subscription.
@@ -16,6 +16,8 @@ A floating button for Windows that types what you say into any text field, while
 - **Stays on:** switch tabs and programs while you speak. The text goes into the text field you are in. Outside of text fields, nothing is written or saved, and a click into the next one continues the dictation.
 - **Numbers as digits:** "twenty-five" becomes 25, in English and German.
 - **Spoken punctuation:** say "question mark", "exclamation mark", "colon" or "open quote", or "Fragezeichen", "Ausrufezeichen", "Doppelpunkt" or "Anführungszeichen" in German. Brackets and dashes work too.
+
+[^speed]: Measured with version 2.6.1 on an AMD Ryzen 7 5700G with other programs running: three runs of 30 seconds of English speech, half of the words within 0.24 to 0.38 seconds, 69 to 86% within 0.6 seconds. Spoken punctuation marks wait for the next word or a pause. Slower or busy computers take longer.
 
 Speech recognition uses [Parakeet v3](https://huggingface.co/nvidia/parakeet-tdt-0.6b-v3) by NVIDIA. In the right-click menu, you can choose Windows voice typing or OpenAI (with your own key) instead. Both send your voice to the cloud service, and OpenAI pastes the text through the clipboard.
 
@@ -31,7 +33,20 @@ Speech recognition uses [Parakeet v3](https://huggingface.co/nvidia/parakeet-tdt
 
 More details are in [Manual.txt](Manual.txt).
 
-## Requirements
+## Android
+
+The same button floats above your Android apps, also with speech recognition on the device.
+
+1. Download `DictationButton-….apk` from the [latest release](https://github.com/outsideuni/DictationButton/releases/latest) on your phone and open it. Android asks you to allow installing apps from your browser.
+2. Follow the steps in the app: allow the button and the microphone, then download the speech model (671 MB, once).
+3. Tap the button, speak and tap again.
+
+On Android 13 or later, you can turn on the accessibility service of the app. Then it types straight into the text field, live. Without it, the text goes to the clipboard, ready to paste.
+
+> [!NOTE]
+> The Android version is new, and version 2.6.1 has not been tested on a phone yet. It needs a 64-bit ARM phone (almost all current ones) and works best with 6 GB of memory or more. How fast the words appear depends on your phone. If something doesn't work, please [open an issue](https://github.com/outsideuni/DictationButton/issues).
+
+## Requirements on Windows
 
 - Windows 10 or 11, 64-bit, with .NET Framework 4.8
 - About 1 GB of free disk space and 4 GB of memory
@@ -42,11 +57,13 @@ More details are in [Manual.txt](Manual.txt).
 | What | What happens to it |
 | --- | --- |
 | Your voice | Stays in memory and is gone after the dictation. With Parakeet, it never leaves your computer. |
-| Your text fields and screen | Are never read. The app only asks Windows whether the cursor is in a text field, not what is in there. |
-| Keys and clicks | Only during a dictation, the app notices that you pressed something, so it doesn't delete your own text. It remembers whether the last key was a space, tab or Enter, and nothing else. |
+| Your text fields and screen | On Windows, they are never read. The app only asks whether the cursor is in a text field, not what is in there. On Android, only if you turn on the accessibility service, the app looks at the few characters right before the cursor to correct its own words. It stores none of them and skips password fields. |
+| Keys and clicks (Windows) | Only during a dictation, the app notices that you pressed something, so it doesn't delete your own text. It remembers whether the last key was a space, tab or Enter, and nothing else. |
 | Internet | Only for the one-time model download from huggingface.co, unless you choose a cloud service. |
 
 ## Build it yourself
+
+This repository contains the Windows version.
 
 You don't need Visual Studio. The build uses the C# compiler that comes with .NET Framework 4.8.
 

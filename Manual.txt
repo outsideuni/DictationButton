@@ -11,8 +11,8 @@ DICTATE
 The button stays on until you click it again, also when you switch to another
 tab or program. The text always goes into the text field you are in. What you
 say outside of text fields is not written or saved. As soon as you click into a
-text field, the dictation goes on there. After an hour without a word, the
-button turns itself off.
+text field, the dictation goes on there. If nobody speaks or uses the
+computer for an hour, the button turns itself off.
 
 NUMBERS AND PUNCTUATION
 

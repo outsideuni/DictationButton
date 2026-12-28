@@ -15,7 +15,7 @@ internal sealed class Typist
     internal string Pending { get { return wanted.Substring(CommonLength()); } }
 
     /// <summary>Any text has arrived at all.</summary>
-    internal bool HasStarted { get { return wanted != ""; } }
+    internal bool HasStarted { get; private set; }
 
     /// <summary>Since the last hold, words were added that could still change.</summary>
     internal bool CanChange { get { return typed.Length > fixedLength; } }
@@ -27,6 +27,7 @@ internal sealed class Typist
     internal void Expect(string text)
     {
         wanted = text;
+        if (text != "") HasStarted = true;
     }
 
     /// <summary>Types what is missing. After a switch to another window, call <see cref="Hold"/> first.</summary>
@@ -56,11 +57,11 @@ internal sealed class Typist
         fixedLength = typed.Length;
     }
 
-    /// <summary>Forgets the words that found no text field. The dictation continues after them.</summary>
-    internal void Drop(string text)
+    /// <summary>Forgets the words that found no text field and starts a new text at the cursor.</summary>
+    internal void Restart()
     {
-        wanted = typed = text;
-        fixedLength = typed.Length;
+        wanted = typed = "";
+        fixedLength = 0;
     }
 
     private int CommonLength()

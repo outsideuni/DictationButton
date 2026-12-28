@@ -57,6 +57,9 @@ internal sealed class InputWatcher : IDisposable
     /// <summary>A click needs a moment until the other program has moved the cursor.</summary>
     internal bool IsCalm { get { return DateTime.UtcNow - lastInput > TimeSpan.FromMilliseconds(150); } }
 
+    /// <summary>The time since the last input in seconds.</summary>
+    internal float Age { get { return (float)Math.Min(3600, Math.Max(0, (DateTime.UtcNow - lastInput).TotalSeconds)); } }
+
     /// <summary>Returns whether anything was pressed since the last call.</summary>
     internal bool Poll()
     {

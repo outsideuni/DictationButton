@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Diagnostics;
 using System.Drawing;
 using System.Threading.Tasks;
 using System.Windows.Forms;
@@ -8,12 +9,21 @@ using System.Windows.Forms;
 internal sealed class DictationButton : Form
 {
     private const int MinSamples = Microphone.Rate * 4 / 10;
-    /// <summary>The button stays on until you click it. Only if it was forgotten, it turns itself off after this time without a word.</summary>
+    /// <summary>The button stays on until you click it. Only if nobody uses the computer, it turns itself off after this time without a word.</summary>
     private static readonly TimeSpan MaxSilence = TimeSpan.FromMinutes(60);
     /// <summary>A window may need this long until its text field is ready. After that, words without a text field are dropped.</summary>
     private static readonly TimeSpan FieldPatience = TimeSpan.FromSeconds(3);
-    /// <summary>Shortest time between two passes of the live recognition in milliseconds.</summary>
-    private const int LiveInterval = 200;
+    /// <summary>Without a click, a text field rarely appears. Then the app looks for one only this often while someone speaks.</summary>
+    private static readonly TimeSpan LookInterval = TimeSpan.FromSeconds(1);
+    /// <summary>Outside of text fields, only this many seconds of audio stay in memory.</summary>
+    private const float ShortMemory = 0.5f;
+    /// <summary>After this many errors in a row, the recognition can't be saved.</summary>
+    private const int MaxFailures = 3;
+    /// <summary>The live recognition starts this often, in milliseconds. If a pass takes long, the next one follows after a short break.</summary>
+    private const int LiveInterval = 400;
+    private const int ShortBreak = 50;
+    /// <summary>While nothing is recognized, the app notices clicks and speech this quickly.</summary>
+    private const int IdleInterval = 100;
     private const string NothingHeard = "I didn't catch anything. Is the right microphone selected?";
 
     private readonly int diameter;
@@ -32,6 +42,7 @@ internal sealed class DictationButton : Form
     private float angle;
     private int warning;
     private bool windowsListens;
+    private bool microphoneLost;
     private bool pressed;
     private bool dragged;
     private Point pressPoint;
@@ -130,7 +141,11 @@ internal sealed class DictationButton : Form
         if (microphone != null)
         {
             level = Math.Max((float)Math.Sqrt(microphone.Level), level * 0.8f);
-            if (DateTime.UtcNow - lastWord > MaxSilence) Finish();
+            if (microphone.IsLost && !microphoneLost) Warn("The microphone is gone. The dictation continues as soon as it is back.");
+            microphoneLost = microphone.IsLost;
+            // OpenAI gets the whole recording at the end, so it shouldn't become endless.
+            bool unused = settings.Mode == Settings.OpenAi || Native.IdleTime() > MaxSilence;
+            if (unused && DateTime.UtcNow - lastWord > MaxSilence) Finish();
         }
         if (state == ButtonState.Ready && warning == 0) timer.Stop();
         Render();
@@ -188,6 +203,7 @@ internal sealed class DictationButton : Form
         }
         lastWord = DateTime.UtcNow;
         stopped = new TaskCompletionSource<bool>();
+        microphoneLost = false;
         SetState(ButtonState.Recording);
         if (parakeet) DictateLive(microphone, stopped.Task);
         else Upload(microphone, stopped.Task);
@@ -220,26 +236,87 @@ internal sealed class DictationButton : Form
         var ear = new Ear();
         string failure = null;
         string text = "";
-        // Since when there is no text field, or null.
+        // Since when words are waiting for a text field, or null.
         DateTime? missing = null;
+        // There is no text field. Nothing is recognized until there is one again.
+        bool asleep = false;
+        // After a click, the audio stays until this moment, because the text field may need a while.
+        DateTime awaited = DateTime.MinValue;
+        DateTime nextLook = DateTime.MinValue;
         bool hinted = false;
+        int failures = 0;
+        int pause = IdleInterval;
         try
         {
             bool end;
             do
             {
-                await Task.WhenAny(stop, Task.Delay(LiveInterval));
+                await Task.WhenAny(stop, Task.Delay(pause));
+                pause = IdleInterval;
                 end = stop.IsCompleted;
                 float[] samples = source.Take();
+                bool heard = ear.Hears(samples);
                 float[] audio = transcript.Add(samples);
+                if (asleep)
+                {
+                    IntPtr active = Native.GetForegroundWindow();
+                    bool clicked = watcher.Poll();
+                    if (clicked || active != place && active != IntPtr.Zero)
+                    {
+                        // The dictation starts anew with this click, without the words before it.
+                        place = active;
+                        transcript = transcript.Restart(watcher.LeftGap ? "" : " ", clicked ? watcher.Age + 0.1f : ShortMemory);
+                        awaited = DateTime.UtcNow + FieldPatience;
+                    }
+                    bool waits = DateTime.UtcNow < awaited;
+                    if (!waits) transcript = transcript.Restart(watcher.LeftGap ? "" : " ", ShortMemory);
+                    if (!watcher.IsCalm || !waits && (!heard || DateTime.UtcNow < nextLook)) continue;
+                    nextLook = DateTime.UtcNow + LookInterval;
+                    if (!await field.IsActive(active) || watcher.HasNews) continue;
+                    asleep = hinted = false;
+                    heard = true;
+                    audio = transcript.Add(new float[0]);
+                }
                 // Nobody speaks: the button stays on without keeping the processor busy.
-                bool rest = !ear.Hears(samples) && !end;
-                List<Word> words = rest || audio.Length == 0 ? new List<Word>() : await Task.Run(() => recognizer.Recognize(audio));
+                bool rest = !heard && !end;
+                var words = new List<Word>();
+                if (!rest && audio.Length > 0)
+                {
+                    try
+                    {
+                        if (failures > 0) await Task.Run((Action)recognizer.Release);
+                        Stopwatch pass = Stopwatch.StartNew();
+                        words = await Task.Run(() => recognizer.Recognize(audio));
+                        pause = Math.Max(ShortBreak, LiveInterval - (int)pass.ElapsedMilliseconds);
+                        failures = 0;
+                    }
+                    catch (Exception)
+                    {
+                        if (end || ++failures >= MaxFailures) throw;
+                        // Only the last words are lost. The dictation goes on with a fresh recognition.
+                        transcript = transcript.Restart(" ", 0);
+                        typist.Restart();
+                        text = "";
+                        continue;
+                    }
+                }
                 IntPtr window = Native.GetForegroundWindow();
                 bool switched = window != place && window != IntPtr.Zero;
                 if (switched) place = window;
-                bool moved = watcher.Poll() || switched;
-                if (moved && !missing.HasValue && typist.HasStarted)
+                bool touched = watcher.Poll();
+                if ((touched || switched) && missing.HasValue)
+                {
+                    // There was no text field for the words before this click. Now there may be one.
+                    transcript.Add(source.Take());
+                    transcript = transcript.Restart(watcher.LeftGap ? "" : " ", touched ? watcher.Age + 0.1f : ShortMemory);
+                    typist.Restart();
+                    text = "";
+                    missing = null;
+                    asleep = true;
+                    awaited = DateTime.UtcNow + FieldPatience;
+                    continue;
+                }
+                if ((touched || switched) && typist.HasStarted)
                 {
                     // The app doesn't read the text field. The last key tells whether a space is missing.
                     if (typist.CanChange || switched) typist.Hold(transcript.Hold());
@@ -252,13 +329,6 @@ internal sealed class DictationButton : Form
                     if (text != before) lastWord = DateTime.UtcNow;
                     typist.Expect(text);
                 }
-                if (moved && missing.HasValue)
-                {
-                    // There was no text field. The dictation starts anew with this click, without the words before it.
-                    typist.Drop(transcript.Hold());
-                    transcript.HandOver(watcher.LeftGap ? "" : " ", true);
-                    missing = DateTime.UtcNow;
-                }
                 // Right after a click, the answer could still be about the place before.
                 if (!typist.IsBehind || !watcher.IsCalm) continue;
                 if (await TypeInto(field, window, typist, watcher))
@@ -269,8 +339,11 @@ internal sealed class DictationButton : Form
                 }
                 if (!missing.HasValue) missing = DateTime.UtcNow;
                 if (end || DateTime.UtcNow - missing.Value < FieldPatience) continue;
-                typist.Drop(transcript.Hold());
-                transcript.HandOver(watcher.LeftGap ? "" : " ", true);
+                transcript = transcript.Restart(watcher.LeftGap ? "" : " ", ShortMemory);
+                typist.Restart();
+                text = "";
+                missing = null;
+                asleep = true;
                 if (!hinted) ShowHint("Click into a text field to dictate.");
                 hinted = true;
             }
@@ -281,7 +354,7 @@ internal sealed class DictationButton : Form
                 IntPtr window = Native.GetForegroundWindow();
                 if (watcher.Poll() || window != place)
                 {
-                    if (missing.HasValue) typist.Drop(transcript.Hold());
+                    if (missing.HasValue) typist.Restart();
                     else typist.Hold(transcript.Hold());
                 }
                 place = window;
